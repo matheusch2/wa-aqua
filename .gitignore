@@ -1,3 +1,8 @@
 node_modules/
 dist/
 .DS_Store
+
+# Chave de assinatura do Android e seus dados: nunca vão para o git
+*.keystore
+*.jks
+keystore.properties

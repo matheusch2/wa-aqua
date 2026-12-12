@@ -2,6 +2,22 @@ plugins {
     id 'com.android.application'
 }
 
+// Assinatura do app: os dados da chave NUNCA ficam no repositório.
+// Eles vêm do arquivo local android-twa/keystore.properties (ignorado pelo git)
+// ou das variáveis de ambiente KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD.
+// Sem eles, o build de debug funciona normalmente e o release sai sem assinatura.
+// Veja android-twa/README.md para criar uma chave nova.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+def signingValue = { String propName, String envName ->
+    keystoreProperties.getProperty(propName) ?: System.getenv(envName)
+}
+def releaseStorePath = signingValue('storeFile', 'KEYSTORE_PATH')
+def hasReleaseSigning = releaseStorePath && rootProject.file(releaseStorePath).exists()
+
 android {
     namespace 'com.waaqua.app'
     compileSdk 34
@@ -15,17 +31,21 @@ android {
     }
 
     signingConfigs {
-        release {
-            storeFile file(System.getenv('KEYSTORE_PATH') ?: '../waaqua.keystore')
-            storePassword System.getenv('KEYSTORE_PASSWORD') ?: 'WaAqua2025'
-            keyAlias System.getenv('KEY_ALIAS') ?: 'waaqua'
-            keyPassword System.getenv('KEY_PASSWORD') ?: 'WaAqua2025'
+        if (hasReleaseSigning) {
+            release {
+                storeFile rootProject.file(releaseStorePath)
+                storePassword signingValue('storePassword', 'KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'KEY_PASSWORD')
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
         }
     }
